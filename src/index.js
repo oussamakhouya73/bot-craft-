@@ -1,70 +1,152 @@
 import 'dotenv/config';
+import http from 'node:http';
 import bedrock from 'bedrock-protocol';
 
 const host = process.env.MC_HOST;
 const port = Number(process.env.MC_PORT || 19132);
-const username = process.env.MC_USERNAME || 'BedrockBot';
+const username = process.env.MC_USERNAME || 'CraftBot';
 const version = process.env.MC_VERSION || undefined;
 const reconnectDelay = Math.max(1000, Number(process.env.RECONNECT_DELAY || 10000));
+const apiPort = Number(process.env.API_PORT || 8787);
+const controlToken = process.env.CONTROL_TOKEN;
+const dashboardOrigin = process.env.DASHBOARD_ORIGIN || '*';
 
-if (!host) {
-  console.error('Missing MC_HOST. Copy .env.example to .env and configure the server.');
-  process.exit(1);
+if (!host) throw new Error('Missing MC_HOST. Configure your .env file.');
+if (!controlToken || controlToken.length < 24) {
+  throw new Error('Set a private CONTROL_TOKEN of at least 24 characters in .env before starting.');
 }
 
+let client = null;
+let state = 'offline';
+let startedAt = null;
+let reconnectTimer = null;
 let stopping = false;
-let reconnectTimer;
+let intentionalDisconnect = false;
+const events = [];
 
-function connect() {
-  if (stopping) return;
+function log(message, level = 'info') {
+  const item = { time: new Date().toISOString(), level, message };
+  events.unshift(item);
+  if (events.length > 60) events.pop();
+  console.log(`[${level}] ${message}`);
+}
 
-  console.log(`Connecting to ${host}:${port} as ${username}...`);
-
-  const options = { host, port, username };
-  if (version) options.version = version;
-
-  let client;
-  try {
-    client = bedrock.createClient(options);
-  } catch (error) {
-    console.error('Could not create Bedrock client:', error.message);
-    scheduleReconnect();
-    return;
-  }
-
-  client.on('join', () => console.log('Joined server; waiting for spawn...'));
-  client.on('spawn', () => console.log('Bot spawned successfully.'));
-  client.on('disconnect', (packet) => {
-    console.log('Disconnected:', packet);
-    scheduleReconnect();
-  });
-  client.on('close', () => {
-    console.log('Connection closed.');
-    scheduleReconnect();
-  });
-  client.on('error', (error) => {
-    console.error('Bedrock client error:', error.message);
-    scheduleReconnect();
-  });
+function status() {
+  return {
+    state,
+    host,
+    port,
+    username,
+    uptimeSeconds: startedAt && state === 'online' ? Math.floor((Date.now() - startedAt) / 1000) : 0,
+    events
+  };
 }
 
 function scheduleReconnect() {
-  if (stopping || reconnectTimer) return;
+  if (stopping || intentionalDisconnect || reconnectTimer) return;
+  state = 'reconnecting';
   reconnectTimer = setTimeout(() => {
-    reconnectTimer = undefined;
-    connect();
+    reconnectTimer = null;
+    connectBot();
   }, reconnectDelay);
-  console.log(`Reconnecting in ${reconnectDelay} ms...`);
+  log(`Reconnecting in ${reconnectDelay / 1000} seconds`);
 }
+
+function connectBot() {
+  if (client || stopping) return;
+  intentionalDisconnect = false;
+  state = 'connecting';
+  log(`Connecting to ${host}:${port} as ${username}`);
+  const options = { host, port, username };
+  if (version) options.version = version;
+
+  try {
+    const current = bedrock.createClient(options);
+    client = current;
+    current.on('join', () => log('Joined server; waiting for spawn'));
+    current.on('spawn', () => {
+      state = 'online';
+      startedAt = Date.now();
+      log('Bot spawned successfully');
+    });
+    current.on('disconnect', (packet) => {
+      log(`Disconnected: ${JSON.stringify(packet)}`, 'warning');
+      state = 'offline';
+      client = null;
+      scheduleReconnect();
+    });
+    current.on('close', () => {
+      log('Connection closed', 'warning');
+      state = 'offline';
+      client = null;
+      scheduleReconnect();
+    });
+    current.on('error', (error) => {
+      log(`Bot error: ${error.message}`, 'error');
+      state = 'offline';
+      client = null;
+      scheduleReconnect();
+    });
+  } catch (error) {
+    client = null;
+    state = 'offline';
+    log(`Could not create client: ${error.message}`, 'error');
+    scheduleReconnect();
+  }
+}
+
+function disconnectBot() {
+  intentionalDisconnect = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  const current = client;
+  client = null;
+  state = 'offline';
+  startedAt = null;
+  if (current) {
+    try { current.close(); } catch (error) { log(`Close error: ${error.message}`, 'warning'); }
+  }
+  log('Bot disconnected by dashboard');
+}
+
+const server = http.createServer((req, res) => {
+  const origin = req.headers.origin || '';
+  if (dashboardOrigin === '*' || origin === dashboardOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', dashboardOrigin === '*' ? '*' : dashboardOrigin);
+  }
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
+  if (req.headers.authorization !== `Bearer ${controlToken}`) {
+    res.writeHead(401); return res.end(JSON.stringify({ error: 'Unauthorized' }));
+  }
+
+  if (req.method === 'GET' && req.url === '/api/status') {
+    res.writeHead(200); return res.end(JSON.stringify(status()));
+  }
+  if (req.method === 'POST' && req.url === '/api/connect') {
+    if (!client && state !== 'connecting' && state !== 'reconnecting') connectBot();
+    res.writeHead(200); return res.end(JSON.stringify(status()));
+  }
+  if (req.method === 'POST' && req.url === '/api/disconnect') {
+    disconnectBot();
+    res.writeHead(200); return res.end(JSON.stringify(status()));
+  }
+  res.writeHead(404); res.end(JSON.stringify({ error: 'Not found' }));
+});
+
+server.listen(apiPort, '0.0.0.0', () => {
+  log(`Control API listening on port ${apiPort}`);
+});
 
 function shutdown() {
   stopping = true;
-  if (reconnectTimer) clearTimeout(reconnectTimer);
-  console.log('Bot process stopping.');
-  process.exit(0);
+  disconnectBot();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
 }
-
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
-
-connect();
