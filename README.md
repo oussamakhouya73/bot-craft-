@@ -1,60 +1,43 @@
-# Bedrock AFK Bot
+# CraftBot — Minecraft Bedrock control panel
 
-A small Minecraft Bedrock client built with Node.js. It connects to a server you own or are explicitly allowed to automate, and retries after connection loss.
+The repository contains a static Cloudflare Pages dashboard and a Node.js Bedrock bot with a small authenticated control API.
 
-## Server settings
+## 1. Requirements
 
-- Address: `wedowox154-VHli.aternos.me`
-- UDP port: `49475`
-- Bot username: `CraftBot`
+- Node.js 20+
+- A Minecraft Bedrock server that allows automated clients
+- A machine or hosting service that can keep a Node.js process running and supports outbound UDP
+- A secure way to expose the control API to your dashboard (for example, a Cloudflare Tunnel)
 
-These values are prefilled in `.env.example`. Copy it to `.env` before running the bot. Keep `.env` private and never commit passwords or authentication tokens.
+## 2. Configure the bot machine
 
-## Requirements
+1. Clone this repository on the machine that will run the bot.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env`.
+4. Set `CONTROL_TOKEN` to a long, random private value (at least 24 characters). Never commit `.env`.
+5. Check the Minecraft host, UDP port and username.
+6. Start with `npm start`.
 
-- Node.js 20 or newer
-- A Minecraft Bedrock server that permits automated clients
-- Server address, UDP port, and any required authentication details
+The control API listens on port 8787 by default. It provides:
+- `GET /api/status`
+- `POST /api/connect`
+- `POST /api/disconnect`
 
-## Setup
+All endpoints require `Authorization: Bearer YOUR_CONTROL_TOKEN`.
 
-1. Install dependencies:
+## 3. Connect the website
 
-   ```bash
-   npm install
-   ```
+Open the Cloudflare Pages dashboard. Enter the API base URL and the same control token in the API connection section. The API must be reachable from the browser over HTTPS. Do not expose port 8787 directly to the public internet; use a secure HTTPS reverse proxy or Cloudflare Tunnel with suitable access restrictions.
 
-2. Copy `.env.example` to `.env`.
-3. Check `MC_HOST`, `MC_PORT`, and `MC_USERNAME` in `.env`.
-4. Start the client:
+## 4. Cloudflare Pages
 
-   ```bash
-   npm start
-   ```
+The `web/` folder is the static dashboard output directory. Pages does not run the persistent Bedrock bot process. The bot and API must run separately on an always-on machine or a host that supports persistent Node.js and UDP.
 
-## Configuration
+## Security
 
-| Variable | Purpose | Current value |
-|---|---|---|
-| `MC_HOST` | Server hostname or IP | `wedowox154-VHli.aternos.me` |
-| `MC_PORT` | Bedrock UDP port | `49475` |
-| `MC_USERNAME` | Bot display name | `CraftBot` |
-| `MC_VERSION` | Optional protocol version | Automatic |
-| `RECONNECT_DELAY` | Delay before reconnecting (ms) | `10000` |
-
-## Running 24/7
-
-Run this Node.js process on an always-on machine or hosting service that permits persistent UDP connections and automated game clients. A static website host or Cloudflare Worker is not a suitable host for a persistent Bedrock game connection.
-
-Use a process manager such as PM2 or your host's service manager to restart the process after crashes or machine reboots.
-
-## Dashboard status
-
-The `web/` folder contains a visual dashboard preview. It displays the configured server details, but it is not yet connected to the bot process and cannot start or stop the bot.
-
-## Notes
-
-- This starter does not bypass server AFK rules or access controls.
-- Some servers require Microsoft/Xbox authentication. Configure authentication according to the server and library documentation; do not publish credentials.
-- Keep your `.env` file private. It is excluded from Git.
-- Test against a server where you have permission to run a bot.
+- Keep `.env` private and out of Git.
+- Use a unique strong control token.
+- Use HTTPS for the API URL.
+- Restrict the API origin to your dashboard URL.
+- Do not put Microsoft/Xbox credentials or server passwords in frontend files.
+- This starter does not bypass server AFK rules or server access controls.
