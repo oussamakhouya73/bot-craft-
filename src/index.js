@@ -7,7 +7,7 @@ const port = Number(process.env.MC_PORT || 19132);
 const username = process.env.MC_USERNAME || 'CraftBot';
 const version = process.env.MC_VERSION || undefined;
 const reconnectDelay = Math.max(1000, Number(process.env.RECONNECT_DELAY || 10000));
-const apiPort = Number(process.env.API_PORT || 8787);
+const apiPort = Number(process.env.PORT || process.env.API_PORT || 8787);
 const controlToken = process.env.CONTROL_TOKEN;
 const dashboardOrigin = process.env.DASHBOARD_ORIGIN || '*';
 
