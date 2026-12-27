@@ -45,7 +45,8 @@
         <div class="pixel-art" aria-hidden="true"><div class="sun"></div><div class="mountain back"></div><div class="mountain front"></div><div class="grass"></div><div class="pixel-tree">▥</div></div>
       </section>
 
-      <section class="section-heading"><div><div class="eyebrow">LIVE OVERVIEW</div><h3>Bot status</h3></div><span class="demo-label">NOT CONNECTED</span></section>
+      <section class="section-heading"><div><div class="eyebrow">LIVE OVERVIEW</div><h3>Bot status</h3></div><span class="demo-label">DISCONNECTED</span></section>
+      <section class="panel control-panel"><div class="panel-heading"><div><div class="eyebrow">BOT CONTROLS</div><h3>Manage connection</h3></div><span class="panel-icon">⌁</span></div><div class="control-actions"><button id="connect-button" class="primary-button">Connect</button><button id="disconnect-button" class="secondary-button" disabled>Disconnect</button></div><div class="api-settings"><label>Bot API URL<input id="api-url" type="url" placeholder="https://your-secure-api-address"></label><label>Control token<input id="api-token" type="password" placeholder="Your private control token" autocomplete="off"></label><button id="save-api" class="secondary-button save-button">Save API settings</button></div><p id="api-feedback" class="api-feedback" aria-live="polite">Enter the API URL and token after starting the bot service.</p></section>
       <div class="stats-grid">
         <article class="stat-card"><div class="stat-top"><span>CONNECTION</span><span class="stat-symbol">⌁</span></div><div class="stat-value"><span class="status-dot"></span><span id="connection-status">Not connected</span></div><div class="stat-foot">Bot runtime has not started yet</div></article>
         <article class="stat-card"><div class="stat-top"><span>UPTIME</span><span class="stat-symbol">◷</span></div><div class="stat-value mono" id="uptime">—</div><div class="stat-foot">Starts when the bot runtime is online</div></article>
@@ -64,7 +65,7 @@
         </section>
         <section class="panel" id="activity">
           <div class="panel-heading"><div><div class="eyebrow">RECENT EVENTS</div><h3>Activity log</h3></div><span class="panel-icon">≋</span></div>
-          <div class="empty-state"><div class="empty-icon">⌁</div><strong>No activity yet</strong><p>Events will appear here after the dashboard is connected to the bot runtime.</p></div>
+          <div id="event-list"><div class="empty-state"><div class="empty-icon">⌁</div><strong>No activity yet</strong><p>Events will appear here after the dashboard is connected to the bot runtime.</p></div></div>
         </section>
       </div>
       <footer><span>CRAFTBOT <span class="footer-sep">/</span> BEDROCK CONTROL PANEL</span><span>Built for your own server</span></footer>
