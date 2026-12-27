@@ -1,0 +1,14 @@
+{
+  "name": "bedrock-afk-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A configurable Minecraft Bedrock client with reconnect support",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "bedrock-protocol": "^3.50.0",
+    "dotenv": "^16.4.7"
+  }
+}
