@@ -1,43 +1,59 @@
 # CraftBot — Minecraft Bedrock control panel
 
-The repository contains a static Cloudflare Pages dashboard and a Node.js Bedrock bot with a small authenticated control API.
+The repository contains a static Cloudflare Pages dashboard and a Node.js Bedrock bot with an authenticated control API.
 
-## 1. Requirements
+## Hosting choice: HidenCloud free Node.js
 
-- Node.js 20+
-- A Minecraft Bedrock server that allows automated clients
-- A machine or hosting service that can keep a Node.js process running and supports outbound UDP
-- A secure way to expose the control API to your dashboard (for example, a Cloudflare Tunnel)
+HidenCloud currently advertises a free Node.js plan with 2 shared CPU cores, 3 GB RAM and 15 GB disk on ARM64. It requires manual free renewal every 7 days. This is a candidate host, not a confirmed working deployment: its public documentation does not clearly guarantee outbound Bedrock UDP traffic, so test the bot connection before relying on it.
 
-## 2. Configure the bot machine
+- Plan: [HidenCloud free Node.js hosting](https://www.hidencloud.com/service/free-node-hosting)
+- Deployment: create a free Node.js server, choose Node.js 20 or newer, then upload this repository's files (do not upload `node_modules`).
+- Startup file: `src/index.js`
+- Dependencies: installed automatically from `package.json` according to the provider's instructions.
+- Main listening port: set `PORT` to the port assigned in the host's Network page if the panel does not inject it automatically.
 
-1. Clone this repository on the machine that will run the bot.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env`.
-4. Set `CONTROL_TOKEN` to a long, random private value (at least 24 characters). Never commit `.env`.
-5. Check the Minecraft host, UDP port and username.
-6. Start with `npm start`.
+**Important:** The free plan is ARM64 and must be renewed manually every week. It may not suit a bot that must never stop.
 
-The control API listens on port 8787 by default. It provides:
+## Configure the bot
+
+Set these environment variables in the host's environment-variable panel, or use a private `.env` file:
+
+```env
+MC_HOST=your-bedrock-server-host
+MC_PORT=19132
+MC_USERNAME=CraftBot
+MC_VERSION=
+RECONNECT_DELAY=10000
+PORT=assigned-host-port
+CONTROL_TOKEN=use-a-long-random-secret-at-least-24-characters
+DASHBOARD_ORIGIN=https://craftbot-control.pages.dev
+```
+
+Do not commit `.env` or put the control token in frontend code.
+
+## Control API
+
+The API listens on `0.0.0.0` using the host's `PORT` environment variable (or `API_PORT`, default 8787). Routes:
+
 - `GET /api/status`
 - `POST /api/connect`
 - `POST /api/disconnect`
 
-All endpoints require `Authorization: Bearer YOUR_CONTROL_TOKEN`.
+All routes require `Authorization: Bearer YOUR_CONTROL_TOKEN`.
 
-## 3. Connect the website
+Use the HTTPS application address provided by the host as the API URL in the Cloudflare Pages dashboard. If the provider does not expose the Node service through HTTPS, put it behind a secure HTTPS reverse proxy or Cloudflare Tunnel. Never expose the API without its private token.
 
-Open the Cloudflare Pages dashboard. Enter the API base URL and the same control token in the API connection section. The API must be reachable from the browser over HTTPS. Do not expose port 8787 directly to the public internet; use a secure HTTPS reverse proxy or Cloudflare Tunnel with suitable access restrictions.
+## Cloudflare Pages
 
-## 4. Cloudflare Pages
+Cloudflare Pages hosts only the static dashboard in `web/`. The Bedrock bot and its control API run separately on the Node.js host.
 
-The `web/` folder is the static dashboard output directory. Pages does not run the persistent Bedrock bot process. The bot and API must run separately on an always-on machine or a host that supports persistent Node.js and UDP.
+## Network compatibility check
 
-## Security
+Minecraft Bedrock clients connect over UDP. HidenCloud advertises Node.js hosting but its public plan page does not explicitly confirm outbound UDP support for this runtime. After deployment, press Connect and inspect the service logs. If the host blocks outbound UDP, this provider cannot run this Bedrock bot; use a VPS with documented UDP support instead.
 
-- Keep `.env` private and out of Git.
-- Use a unique strong control token.
-- Use HTTPS for the API URL.
-- Restrict the API origin to your dashboard URL.
+## Security and server rules
+
+- Keep `.env` private.
+- Use a unique, strong control token and HTTPS.
 - Do not put Microsoft/Xbox credentials or server passwords in frontend files.
-- This starter does not bypass server AFK rules or server access controls.
+- Follow the Minecraft server's rules; this project does not bypass AFK or access restrictions.
